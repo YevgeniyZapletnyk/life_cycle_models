@@ -1,0 +1,117 @@
+generator client {
+  provider = "prisma-client-js"
+}
+datasource db {
+  provider = "postgresql"
+  url = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+enum Goal {
+  LOSE
+  MAINTAIN
+  GAIN
+}
+enum Sex {
+  FEMALE
+  MALE
+}
+enum Activity {
+  SEDENTARY
+  LIGHT
+  MODERATE
+  HIGH
+  ATHLETE
+}
+enum Meal {
+  BREAKFAST
+  LUNCH
+  DINNER
+  SNACK
+}
+model Profile {
+  id String @id @db.Uuid
+  name String @db.VarChar(80)
+  age Int
+  sex Sex
+  height Float
+  weight Float
+  activity Activity
+  goal Goal
+  exclusions String[] @default([])
+  timezone String @default("Europe/Kyiv")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  foods Food[]
+  entries DiaryEntry[]
+  weights WeightEntry[]
+}
+model Food {
+  id String @id @default(uuid()) @db.Uuid
+  ownerId String? @db.Uuid
+  owner Profile? @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  name String @db.VarChar(120)
+  searchName String @db.VarChar(240)
+  category String @db.VarChar(40)
+  calories Float
+  protein Float
+  fat Float
+  carbs Float
+  serving Float @default(100)
+  tags String[] @default([])
+  archived Boolean @default(false)
+  createdAt DateTime @default(now())
+  entries DiaryEntry[]
+  @@index([ownerId, category])
+}
+model DiaryEntry {
+  id String @id @default(uuid()) @db.Uuid
+  userId String @db.Uuid
+  user Profile @relation(fields: [userId], references: [id], onDelete: Cascade)
+  foodId String @db.Uuid
+  food Food @relation(fields: [foodId], references: [id], onDelete: Restrict)
+  date DateTime @db.Date
+  meal Meal
+  grams Float
+  name String
+  calories Float
+  protein Float
+  fat Float
+  carbs Float
+  createdAt DateTime @default(now())
+  @@index([userId, date])
+}
+model WeightEntry {
+  id String @id @default(uuid()) @db.Uuid
+  userId String @db.Uuid
+  user Profile @relation(fields: [userId], references: [id], onDelete: Cascade)
+  date DateTime @db.Date
+  weight Float
+  @@unique([userId, date])
+}
+
+model Account {
+  id String @id @default(uuid()) @db.Uuid
+  email String @unique @db.VarChar(254)
+  passwordHash String
+  recoveryHash String
+  createdAt DateTime @default(now())
+  sessions Session[]
+}
+
+model Session {
+  id String @id @default(uuid()) @db.Uuid
+  tokenHash String @unique
+  accountId String @db.Uuid
+  account Account @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+  @@index([accountId])
+  @@index([expiresAt])
+}
+
+model AuthThrottle {
+  key String @id
+  attempts Int @default(1)
+  expiresAt DateTime
+  @@index([expiresAt])
+}
